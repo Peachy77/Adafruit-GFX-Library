@@ -410,6 +410,153 @@ void Adafruit_GFX::drawEllipse(int16_t x1, int16_t y1, int16_t x2, int16_t y2, i
     endWrite();
 }
 
+/**************************************************************************/
+/*!
+    @brief  Draw a heart shape outline
+    @param  x     Center X coordinate (bottom point of heart)
+    @param  y     Center Y coordinate (bottom point of heart)
+    @param  size  Size of the heart (recommended: 10-50)
+    @param  color 16-bit 5-6-5 Color to draw with
+*/
+/**************************************************************************/
+void Adafruit_GFX::drawHeart(int16_t x, int16_t y, int16_t size, uint16_t color) {
+    // Parameter validation
+    if (size < 4) size = 4;
+    if (size > 100) size = 100;
+
+    int16_t r = size / 2;                // 圆形半径
+    int16_t offset = size / 4;           // 偏移量
+
+    // 绘制两个上半圆（心形的上半部分）
+    // 左半圆
+    for (int angle = 0; angle <= 180; angle++) {
+        float rad = angle * 3.14159265 / 180.0;
+        int16_t px = x - offset + r * cos(rad);
+        int16_t py = y - size + r * sin(rad);
+        drawPixel(px, py, color);
+
+        // 增加点密度，让圆更平滑
+        if (angle % 2 == 0) {
+            int16_t px2 = x - offset + (r - 1) * cos(rad);
+            int16_t py2 = y - size + (r - 1) * sin(rad);
+            drawPixel(px2, py2, color);
+        }
+    }
+
+    // 右半圆
+    for (int angle = 0; angle <= 180; angle++) {
+        float rad = angle * 3.14159265 / 180.0;
+        int16_t px = x + offset - r * cos(rad);
+        int16_t py = y - size + r * sin(rad);
+        drawPixel(px, py, color);
+
+        if (angle % 2 == 0) {
+            int16_t px2 = x + offset - (r - 1) * cos(rad);
+            int16_t py2 = y - size + (r - 1) * sin(rad);
+            drawPixel(px2, py2, color);
+        }
+    }
+
+    // 绘制心形的下半部分（V形）
+    int16_t bottomY = y;
+    int16_t topY = y - size + r;
+    int16_t leftX = x - offset - r;
+    int16_t rightX = x + offset + r;
+
+    // 左下半部分
+    for (int16_t py = topY; py <= bottomY; py++) {
+        // 计算当前行的X坐标（线性插值）
+        float t = (float)(py - topY) / (bottomY - topY);
+        int16_t currentWidth = (int16_t)((offset + r) * (1.0 - t));
+        int16_t left = x - currentWidth;
+        drawPixel(left, py, color);
+        if (currentWidth > 0) {
+            drawPixel(left - 1, py, color);
+        }
+    }
+
+    // 右下半部分
+    for (int16_t py = topY; py <= bottomY; py++) {
+        float t = (float)(py - topY) / (bottomY - topY);
+        int16_t currentWidth = (int16_t)((offset + r) * (1.0 - t));
+        int16_t right = x + currentWidth;
+        drawPixel(right, py, color);
+        if (currentWidth > 0) {
+            drawPixel(right + 1, py, color);
+        }
+    }
+
+    // 连接底部点
+    drawLine(x - 1, y, x + 1, y, color);
+}
+
+/**************************************************************************/
+/*!
+    @brief  Draw a filled heart shape
+    @param  x     Center X coordinate (bottom point of heart)
+    @param  y     Center Y coordinate (bottom point of heart)
+    @param  size  Size of the heart (recommended: 10-50)
+    @param  color 16-bit 5-6-5 Color to draw with
+*/
+/**************************************************************************/
+void Adafruit_GFX::fillHeart(int16_t x, int16_t y, int16_t size, uint16_t color) {
+    // Parameter validation
+    if (size < 4) size = 4;
+    if (size > 100) size = 100;
+
+    int16_t r = size / 2;                // 圆形半径
+    int16_t offset = size / 4;           // 偏移量
+    int16_t topY = y - size + r;         // 心形顶部Y坐标
+    int16_t bottomY = y;                 // 心形底部Y坐标
+
+    // 填充上半部分的两个半圆
+    // 左半圆填充
+    for (int angle = 0; angle <= 180; angle++) {
+        float rad = angle * 3.14159265 / 180.0;
+        int16_t startX = x - offset + r * cos(rad);
+        int16_t endX = x - offset;  // 圆心X
+
+        // 确保 startX <= endX
+        if (startX > endX) {
+            int16_t temp = startX;
+            startX = endX;
+            endX = temp;
+        }
+
+        // 绘制水平线填充
+        int16_t py = y - size + r * sin(rad);
+        drawFastHLine(startX, py, endX - startX + 1, color);
+    }
+
+    // 右半圆填充
+    for (int angle = 0; angle <= 180; angle++) {
+        float rad = angle * 3.14159265 / 180.0;
+        int16_t startX = x + offset;  // 圆心X
+        int16_t endX = x + offset - r * cos(rad);
+
+        // 确保 startX <= endX
+        if (startX > endX) {
+            int16_t temp = startX;
+            startX = endX;
+            endX = temp;
+        }
+
+        int16_t py = y - size + r * sin(rad);
+        drawFastHLine(startX, py, endX - startX + 1, color);
+    }
+
+    // 填充下半部分的V形区域
+    for (int16_t py = topY; py <= bottomY; py++) {
+        float t = (float)(py - topY) / (bottomY - topY);
+        int16_t currentWidth = (int16_t)((offset + r) * (1.0 - t));
+
+        // 绘制当前行的水平线
+        int16_t leftX = x - currentWidth;
+        int16_t rightX = x + currentWidth;
+        drawFastHLine(leftX, py, rightX - leftX + 1, color);
+    }
+}
+
 
 // Draw a triangle
 void Adafruit_GFX::drawTriangle(int16_t x0, int16_t y0,
@@ -1388,5 +1535,7 @@ void GFXcanvas16::fillScreen(uint16_t color) {
         }
     }
 }
+
+
 
 
